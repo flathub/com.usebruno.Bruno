@@ -72,11 +72,14 @@ modules:
         commands:
           # use the host gh login instead of the per-app config dir
           - export GH_CONFIG_DIR="${GH_CONFIG_DIR:-${HOST_XDG_CONFIG_HOME:-$HOME/.config}/gh}"
-          # use the bundled gh for github.com; the empty value drops the host's gh helper (e.g. /usr/bin/gh), which cannot run in the sandbox
-          - n="${GIT_CONFIG_COUNT:-0}"
-          - export "GIT_CONFIG_KEY_$n=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$n="
-          - export "GIT_CONFIG_KEY_$((n + 1))=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$((n + 1))=!/app/bin/gh auth git-credential"
-          - export "GIT_CONFIG_COUNT=$((n + 2))"
+          # when gh is logged in, use the bundled gh for github.com; the empty value drops the host's gh helper (e.g. /usr/bin/gh), which cannot run in the sandbox
+          # it also drops every other helper for github.com, so without a gh login the user's own helpers stay in charge
+          - if /app/bin/gh auth token >/dev/null 2>&1; then
+          -   n="${GIT_CONFIG_COUNT:-0}"
+          -   export "GIT_CONFIG_KEY_$n=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$n="
+          -   export "GIT_CONFIG_KEY_$((n + 1))=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$((n + 1))=!/app/bin/gh auth git-credential"
+          -   export "GIT_CONFIG_COUNT=$((n + 2))"
+          - fi
           - zypak-wrapper.sh /app/extra/bruno/bruno --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations "$@"
 
       - type: extra-data
