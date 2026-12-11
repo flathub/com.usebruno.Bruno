@@ -12,7 +12,7 @@ finish-args:
   - --share=ipc
   - --device=dri
   - --filesystem=home
-    # gh keeps its token in the system keyring by default
+    # read the token the host gh saved in the keyring; gh doesn't support the Secret portal
   - --talk-name=org.freedesktop.secrets
     # required to fix cursor scaling on wayland, especially with fractional scaling
   - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons
@@ -72,14 +72,14 @@ modules:
         commands:
           # use the host gh login instead of the per-app config dir
           - export GH_CONFIG_DIR="${GH_CONFIG_DIR:-${HOST_XDG_CONFIG_HOME:-$HOME/.config}/gh}"
-          # when gh is logged in, use the bundled gh for github.com; the empty value drops the host's gh helper (e.g. /usr/bin/gh), which cannot run in the sandbox
-          # it also drops every other helper for github.com, so without a gh login the user's own helpers stay in charge
-          - if /app/bin/gh auth token >/dev/null 2>&1; then
-          -   n="${GIT_CONFIG_COUNT:-0}"
-          -   export "GIT_CONFIG_KEY_$n=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$n="
-          -   export "GIT_CONFIG_KEY_$((n + 1))=credential.https://github.com.helper" "GIT_CONFIG_VALUE_$((n + 1))=!/app/bin/gh auth git-credential"
-          -   export "GIT_CONFIG_COUNT=$((n + 2))"
-          - fi
+          # the host gh can't run in the sandbox; point only the helpers that call gh at the bundled one, other helpers stay as configured
+          - n="${GIT_CONFIG_COUNT:-0}"
+          - for key in $(git config --get-regexp '^credential\..*helper$' | grep 'gh auth git-credential' | cut -d' ' -f1 | sort -u); do
+          -   export "GIT_CONFIG_KEY_$n=$key" "GIT_CONFIG_VALUE_$n="
+          -   export "GIT_CONFIG_KEY_$((n + 1))=$key" "GIT_CONFIG_VALUE_$((n + 1))=!/app/bin/gh auth git-credential"
+          -   n=$((n + 2))
+          - done
+          - export GIT_CONFIG_COUNT="$n"
           - zypak-wrapper.sh /app/extra/bruno/bruno --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations "$@"
 
       - type: extra-data
